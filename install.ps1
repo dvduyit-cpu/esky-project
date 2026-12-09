@@ -1,13 +1,18 @@
 $ErrorActionPreference = 'Stop'
-$source = $PSScriptRoot
-$target = Join-Path (Split-Path $source -Parent) 'esky-web'
-if (Test-Path $target) { throw 'Thu muc esky-web da ton tai. Hay doi ten hoac sao luu truoc.' }
-composer create-project laravel/laravel $target '^12.0' --no-interaction
-if ($LASTEXITCODE -ne 0) { throw 'Composer create-project failed' }
-foreach ($folder in @('app','routes','resources','database','public')) { Copy-Item (Join-Path $source $folder) -Destination $target -Recurse -Force }
-New-Item -ItemType Directory -Force (Join-Path $target 'storage/app/private/templates') | Out-Null
-Copy-Item (Join-Path $source 'templates/phieu.docx') (Join-Path $target 'storage/app/private/templates/phieu.docx')
-Set-Location $target
-composer require phpoffice/phpword --no-interaction
-if ($LASTEXITCODE -ne 0) { throw 'PHPWord installation failed' }
-Write-Host 'Da tao du an. Chinh .env theo README, sau do chay migrate va tao tai khoan.'
+Set-Location $PSScriptRoot
+& "$PSScriptRoot\laragon.ps1" composer install --no-interaction
+if ($LASTEXITCODE -ne 0) { throw 'Composer install failed' }
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+if (!(Select-String -Path .env -Pattern '^APP_KEY=.+$' -Quiet)) {
+    & "$PSScriptRoot\laragon.ps1" artisan key:generate
+    if ($LASTEXITCODE -ne 0) { throw 'Key generation failed' }
+}
+& "$PSScriptRoot\laragon.ps1" artisan migrate
+if ($LASTEXITCODE -ne 0) { throw 'Migration failed. Kiem tra MySQL va .env.' }
+& "$PSScriptRoot\laragon.ps1" artisan security:encrypt-files
+if ($LASTEXITCODE -ne 0) { throw 'File encryption failed' }
+& "$PSScriptRoot\laragon.ps1" artisan db:seed --class=EskySeeder
+if ($LASTEXITCODE -ne 0) { throw 'Seeding failed' }
+New-Item -ItemType Directory -Force storage/app/private/templates | Out-Null
+Copy-Item templates/phieu.docx storage/app/private/templates/phieu.docx -Force
+Write-Host 'Da cau hinh xong. Chay: powershell -ExecutionPolicy Bypass -File .\laragon.ps1'

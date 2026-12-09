@@ -1,0 +1,2 @@
+# The local OCR Node subprocess must not inherit PHP/Laragon's OpenSSL providers.
+# An empty configuration uses Node's bundled default providers.
